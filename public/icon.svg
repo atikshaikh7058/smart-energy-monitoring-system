@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#020617" />
+    </linearGradient>
+    <linearGradient id="meterGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#06b6d4" />
+      <stop offset="50%" stop-color="#10b981" />
+      <stop offset="100%" stop-color="#f59e0b" />
+    </linearGradient>
+    <linearGradient id="boltGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a" />
+      <stop offset="50%" stop-color="#facc15" />
+      <stop offset="100%" stop-color="#ea580c" />
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="12" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <!-- App Rounded Square Background -->
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)" stroke="#1e293b" stroke-width="6" />
+
+  <!-- Outer Pulse Ring -->
+  <circle cx="256" cy="256" r="190" fill="none" stroke="#0ea5e9" stroke-opacity="0.15" stroke-width="12" />
+
+  <!-- Gauge Arc Background -->
+  <circle cx="256" cy="256" r="160" fill="none" stroke="#1e293b" stroke-width="26" stroke-linecap="round" stroke-dasharray="750 250" stroke-dashoffset="-70" />
+
+  <!-- Active Gauge Arc Glowing -->
+  <circle cx="256" cy="256" r="160" fill="none" stroke="url(#meterGrad)" stroke-width="26" stroke-linecap="round" stroke-dasharray="550 450" stroke-dashoffset="-70" filter="url(#glow)" />
+
+  <!-- Inner Gauge Dial Background -->
+  <circle cx="256" cy="256" r="125" fill="#090d16" stroke="#334155" stroke-width="3" />
+
+  <!-- Grid tick marks -->
+  <line x1="256" y1="140" x2="256" y2="155" stroke="#94a3b8" stroke-width="4" stroke-linecap="round" />
+  <line x1="174" y1="174" x2="185" y2="185" stroke="#94a3b8" stroke-width="4" stroke-linecap="round" />
+  <line x1="338" y1="174" x2="327" y2="185" stroke="#94a3b8" stroke-width="4" stroke-linecap="round" />
+
+  <!-- Lightning Bolt (Energy Emblem) -->
+  <path d="M 275 145 L 180 270 L 250 270 L 220 375 L 335 240 L 265 240 Z" fill="url(#boltGrad)" filter="url(#glow)" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" />
+</svg>

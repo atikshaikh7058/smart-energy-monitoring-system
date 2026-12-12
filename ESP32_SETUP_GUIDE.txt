@@ -1,0 +1,36 @@
+======================================================================
+SMART ENERGY METER — REAL ESP32 HARDWARE SETUP GUIDE
+======================================================================
+
+1. CIRCUIT WIRING (ESP32 <-> PZEM-004T v3.0 & RELAY):
+   - PZEM-004T TX   ---> ESP32 GPIO 16 (RX2)
+   - PZEM-004T RX   ---> ESP32 GPIO 17 (TX2)
+   - PZEM-004T VCC  ---> ESP32 5V / VIN
+   - PZEM-004T GND  ---> ESP32 GND
+   - Relay IN       ---> ESP32 GPIO 26
+   - Relay VCC/GND  ---> 5V / GND
+   - CT Coil        ---> Clamp ONLY around the Live/Phase AC wire
+
+2. START THE SERVER ON LAPTOP:
+   - Windows: Double-click "run_real_esp32.bat"
+   - Mac/Linux: Run "chmod +x run_real_esp32.sh && ./run_real_esp32.sh"
+   - Note the IPv4 Address printed in the terminal (e.g. 192.168.x.x).
+   - If Windows Firewall asks for permission, allow "Private networks".
+
+3. ARDUINO IDE SETUP & UPLOAD:
+   - Open "SmartMeter_Firmware/SmartMeter_Firmware.ino" in Arduino IDE.
+   - Install ESP32 Board Support (Boards Manager -> "esp32" by Espressif).
+   - Install 3 Libraries (Library Manager):
+       1) PZEM004Tv30 (by Jakub Mandula / Mandarin26)
+       2) ArduinoJson (by Benoit Blanchon, v6.x)
+       3) WiFiManager (by tzapu)
+   - Update lines 44-48 in SmartMeter_Firmware.ino:
+       WIFI_SSID     = "Your_2.4GHz_WiFi_or_Hotspot"
+       WIFI_PASSWORD = "Your_WiFi_Password"
+       BACKEND_TELEMETRY_URL = "http://<YOUR_LAPTOP_IP>:8080/api/v1/telemetry"
+   - Select Board: "ESP32 Dev Module" and the COM/Serial Port -> Upload.
+
+4. VERIFY LIVE DATA:
+   - Open Serial Monitor at 115200 baud -> should print "[HTTP 200] Telemetry Pushed".
+   - Open http://127.0.0.1:8080 in browser to view real hardware readings.
+======================================================================

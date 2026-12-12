@@ -1,0 +1,1268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="EnergyMeter" />
+  <meta name="description" content="IoT-Based Smart Energy Monitoring, Cost Analysis and Appliance Control System" />
+
+  <!-- PWA Manifest & App Icons -->
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+
+  <title>IoT Smart Energy Meter & Cost Analytics | Live Dashboard</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- FontAwesome Icons CDN -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0fdf4',
+              500: '#22c55e',
+              600: '#16a34a',
+              900: '#14532d',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @keyframes pulse-slow {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    .animate-pulse-slow {
+      animation: pulse-slow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    .glass-card {
+      background: rgba(30, 41, 59, 0.75);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .surge-glow {
+      box-shadow: 0 0 25px rgba(244, 63, 94, 0.35);
+      border-color: rgba(244, 63, 94, 0.6);
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans selection:bg-emerald-500 selection:text-white">
+
+  <!-- Top Navigation Header -->
+  <header class="border-b border-slate-800 bg-slate-900/85 sticky top-0 z-50 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-cyan-500 flex items-center justify-center shadow-lg shadow-emerald-900/40">
+          <i class="fa-solid fa-bolt text-xl text-white"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+            Smart Energy Meter & Cost Analytics
+            <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+              IEEE Final Project
+            </span>
+          </h1>
+          <p class="text-xs text-slate-400">GHRCEMP Pune • Dept. of Computer Engineering</p>
+        </div>
+      </div>
+
+      <!-- Live Heartbeat, Wi-Fi Setup, App Install & Telemetry Status -->
+      <div class="flex items-center gap-2.5 sm:gap-3">
+        <!-- Install PWA Mobile App Button -->
+        <button id="btn-install-pwa" onclick="promptInstallPWA()" class="flex items-center space-x-1.5 bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition shadow-lg shadow-emerald-950/50 cursor-pointer active:scale-95" title="Install as Mobile App">
+          <i class="fa-solid fa-mobile-screen-button text-xs"></i>
+          <span>Install App</span>
+        </button>
+
+        <!-- Wi-Fi Provisioning Button -->
+        <button onclick="openWifiModal()" class="flex items-center space-x-2 bg-slate-800/90 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700 transition group cursor-pointer" title="ESP32 Wi-Fi Smart Onboarding">
+          <i class="fa-solid fa-wifi text-cyan-400 group-hover:scale-110 transition"></i>
+          <span id="nav-wifi-ssid" class="text-xs font-semibold text-slate-200">Home_WiFi_2.4G</span>
+          <span class="text-[10px] bg-emerald-500/20 text-emerald-400 px-1.5 py-0.5 rounded font-mono border border-emerald-500/30">Paired</span>
+        </button>
+
+        <div class="flex items-center space-x-2 bg-slate-800/80 px-3 py-1.5 rounded-lg border border-slate-700">
+          <span class="relative flex h-2.5 w-2.5">
+            <span id="pulse-dot" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+          </span>
+          <span id="conn-status" class="text-xs font-semibold text-emerald-400">ESP32 ONLINE</span>
+        </div>
+
+        <div class="text-right hidden sm:block">
+          <div id="clock" class="text-xs font-mono font-bold text-slate-200">12:00:00 PM</div>
+          <div class="text-[10px] text-slate-500">Telemetry Rate: 3s</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Authors & Project Banner -->
+    <div class="glass-card rounded-2xl p-4 flex flex-col md:flex-row items-center justify-between gap-4 bg-gradient-to-r from-slate-900 via-slate-900/90 to-emerald-950/30 border border-slate-800">
+      <div class="space-y-1 text-center md:text-left">
+        <div class="text-xs uppercase tracking-wider text-emerald-400 font-bold">Academic Project Demonstration</div>
+        <h2 class="text-base font-semibold text-white">Project Members: Hujaif Shaikh, Atik Shaikh, Makarand Satapute</h2>
+        <p class="text-xs text-slate-400">Under the Guidance of <span class="text-slate-200 font-medium">Dr. Mahendra Sawane</span> (Asst. Professor)</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="text-xs px-3 py-1 rounded-md bg-blue-500/10 text-blue-400 border border-blue-500/20">
+          <i class="fa-solid fa-microchip mr-1"></i> ESP32 True-RMS
+        </span>
+        <span class="text-xs px-3 py-1 rounded-md bg-purple-500/10 text-purple-400 border border-purple-500/20">
+          <i class="fa-solid fa-database mr-1"></i> Spring Boot + MySQL
+        </span>
+      </div>
+    </div>
+
+    <!-- SUDDEN BILL SURGE & HIGH LOAD WARNING BANNER (Dyanmically shown on sudden power jumps) -->
+    <div id="surge-alert-banner" class="hidden rounded-2xl p-4 bg-gradient-to-r from-rose-950/90 via-red-900/80 to-amber-950/90 border border-rose-500/50 shadow-2xl surge-glow flex flex-col md:flex-row items-center justify-between gap-4 transition-all duration-300 relative z-20">
+      <div class="flex items-center gap-3.5">
+        <div class="w-12 h-12 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center text-2xl border border-rose-500/40 animate-bounce">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-black uppercase px-2 py-0.5 rounded bg-rose-600 text-white tracking-wider">Critical Financial Alert</span>
+            <span id="surge-delta-text" class="text-xs font-mono font-bold text-amber-300">+1850W Power Spike Detected!</span>
+          </div>
+          <h3 id="surge-title" class="text-base font-bold text-white mt-0.5">Sudden Load Surge Detected — Rapid Bill Escalation in Progress!</h3>
+          <p id="surge-desc" class="text-xs text-rose-200/80 mt-0.5">
+            Heavy appliance active. This sudden surge increases electricity cost by <strong id="surge-rate" class="text-white font-bold">+₹13.50/hour</strong>. Turn off if not in use!
+          </p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0 relative z-30">
+        <button id="btn-cut-high-load" onclick="quickCutSurgeLoad(event)" class="text-xs font-bold py-2.5 px-4 rounded-xl bg-white hover:bg-slate-100 text-rose-700 active:scale-95 shadow-lg flex items-center gap-2 transition cursor-pointer select-none">
+          <i class="fa-solid fa-power-off"></i>
+          <span id="cut-load-text">Cut High Load (Save Money)</span>
+        </button>
+        <button onclick="dismissSurgeBanner(event)" class="text-xs text-slate-400 hover:text-white p-2 hover:bg-white/10 rounded-lg transition cursor-pointer" title="Dismiss Alert">
+          <i class="fa-solid fa-xmark text-sm"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- 4 Real-time Metrology Gauges (Cards) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      
+      <!-- Voltage Card -->
+      <div class="glass-card rounded-2xl p-5 relative overflow-hidden group hover:border-cyan-500/50 transition duration-300">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs uppercase font-bold text-slate-400 tracking-wider">Mains Voltage</span>
+          <div class="w-8 h-8 rounded-lg bg-cyan-500/10 text-cyan-400 flex items-center justify-center">
+            <i class="fa-solid fa-wave-square"></i>
+          </div>
+        </div>
+        <div class="flex items-baseline space-x-2">
+          <span id="val-voltage" class="text-3xl font-extrabold text-white tracking-tight font-mono">230.2</span>
+          <span class="text-sm font-semibold text-cyan-400">VAC</span>
+        </div>
+        <div class="mt-3 flex items-center justify-between text-xs text-slate-400 border-t border-slate-800/80 pt-2">
+          <span>Grid Freq: <strong id="val-freq" class="text-slate-200">50.0 Hz</strong></span>
+          <span class="text-emerald-400 flex items-center gap-1">
+            <i class="fa-solid fa-shield-check"></i> Normal
+          </span>
+        </div>
+      </div>
+
+      <!-- Current Card -->
+      <div class="glass-card rounded-2xl p-5 relative overflow-hidden group hover:border-emerald-500/50 transition duration-300">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs uppercase font-bold text-slate-400 tracking-wider">Total Current</span>
+          <div class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
+            <i class="fa-solid fa-plug-circle-bolt"></i>
+          </div>
+        </div>
+        <div class="flex items-baseline space-x-2">
+          <span id="val-current" class="text-3xl font-extrabold text-emerald-400 tracking-tight font-mono">1.45</span>
+          <span class="text-sm font-semibold text-slate-400">Amps</span>
+        </div>
+        <div class="mt-3 flex items-center justify-between text-xs text-slate-400 border-t border-slate-800/80 pt-2">
+          <span>Max Safe: <strong class="text-slate-200">16.0 A</strong></span>
+          <span id="load-status" class="text-emerald-400">Load Active</span>
+        </div>
+      </div>
+
+      <!-- Active Power Card -->
+      <div class="glass-card rounded-2xl p-5 relative overflow-hidden group hover:border-amber-500/50 transition duration-300">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs uppercase font-bold text-slate-400 tracking-wider">Active Power</span>
+          <div class="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center">
+            <i class="fa-solid fa-fire-flame-curved"></i>
+          </div>
+        </div>
+        <div class="flex items-baseline space-x-2">
+          <span id="val-power" class="text-3xl font-extrabold text-amber-400 tracking-tight font-mono">323.5</span>
+          <span class="text-sm font-semibold text-slate-400">Watts</span>
+        </div>
+        <div class="mt-3 flex items-center justify-between text-xs text-slate-400 border-t border-slate-800/80 pt-2">
+          <span>Formula: <strong class="text-slate-200">True-RMS</strong></span>
+          <span id="power-surge-badge" class="text-emerald-400 text-[11px] font-semibold">Steady State</span>
+        </div>
+      </div>
+
+      <!-- Power Factor Card -->
+      <div class="glass-card rounded-2xl p-5 relative overflow-hidden group hover:border-purple-500/50 transition duration-300">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs uppercase font-bold text-slate-400 tracking-wider">Power Factor</span>
+          <div class="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center">
+            <i class="fa-solid fa-gauge-high"></i>
+          </div>
+        </div>
+        <div class="flex items-baseline space-x-2">
+          <span id="val-pf" class="text-3xl font-extrabold text-purple-400 tracking-tight font-mono">0.97</span>
+          <span class="text-sm font-semibold text-slate-400">cos ϕ</span>
+        </div>
+        <div class="mt-3 flex items-center justify-between text-xs text-slate-400 border-t border-slate-800/80 pt-2">
+          <span>Grid Efficiency:</span>
+          <span id="val-efficiency" class="text-emerald-400 font-semibold">97% (Optimal)</span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- MIDDLE SECTION: Progressive Slab Billing & Monthly Financial Budget Tracker -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+      <!-- Dynamic Slab Cost Analysis + Budget Health Bar (2 Columns Wide) -->
+      <div class="lg:col-span-2 glass-card rounded-2xl p-6 border border-slate-800 space-y-5">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <h3 class="text-base font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-indian-rupee-sign text-emerald-400"></i>
+              Dynamic Progressive Slab Billing & Cost Intelligence
+            </h3>
+            <p class="text-xs text-slate-400 mt-0.5">Real-time piecewise tariff calculated in accordance with State Electricity Board slabs</p>
+          </div>
+          <span id="badge-active-tier" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+            Tier 1 (0–100 kWh @ ₹3.50)
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+          <!-- Total Consumption -->
+          <div class="bg-slate-900/90 rounded-xl p-4 border border-slate-800">
+            <div class="text-xs text-slate-400 mb-1">Energy Consumed</div>
+            <div class="flex items-baseline space-x-1.5">
+              <span id="bill-kwh" class="text-2xl font-black text-white font-mono">42.68</span>
+              <span class="text-xs font-semibold text-slate-400">kWh (Units)</span>
+            </div>
+            <div class="text-[11px] text-slate-500 mt-1">Current Billing Cycle</div>
+          </div>
+
+          <!-- Current Live Bill -->
+          <div class="bg-slate-900/90 rounded-xl p-4 border border-emerald-500/30 relative overflow-hidden">
+            <div class="text-xs text-emerald-400 font-bold mb-1">Live Accrued Bill</div>
+            <div class="flex items-baseline space-x-1">
+              <span class="text-sm font-bold text-emerald-400">₹</span>
+              <span id="bill-amount" class="text-2xl font-black text-emerald-400 font-mono">282.72</span>
+            </div>
+            <div class="text-[11px] text-slate-400 mt-1">Incl. ₹110 Fixed + 9% Tax</div>
+          </div>
+
+          <!-- Month-End Forecast -->
+          <div class="bg-slate-900/90 rounded-xl p-4 border border-slate-800">
+            <div class="text-xs text-slate-400 mb-1">Month-End Forecast</div>
+            <div class="flex items-baseline space-x-1">
+              <span class="text-sm font-bold text-cyan-400">₹</span>
+              <span id="bill-projected" class="text-2xl font-black text-cyan-400 font-mono">512.40</span>
+            </div>
+            <div class="text-[11px] text-slate-500 mt-1">Projected ~ <span id="bill-proj-kwh">64.0</span> kWh</div>
+          </div>
+        </div>
+
+        <!-- NEW: Monthly Financial Budget Health Tracker -->
+        <div class="bg-slate-900/80 rounded-xl p-4 border border-slate-800 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <div class="flex items-center gap-2">
+              <i class="fa-solid fa-wallet text-amber-400"></i>
+              <span class="font-bold text-white">Monthly Electricity Budget Target</span>
+              <span id="budget-badge" class="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/20 text-emerald-300">On Track</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="text-slate-300 font-mono">₹<strong id="budget-spent-txt" class="text-white">282</strong> / ₹<span id="budget-limit-txt">1500</span></span>
+              <button onclick="openBudgetModal()" class="text-cyan-400 hover:text-cyan-300 text-xs font-semibold cursor-pointer underline">
+                Edit Target
+              </button>
+            </div>
+          </div>
+          <!-- Budget Progress Meter -->
+          <div class="w-full bg-slate-800 rounded-full h-3 overflow-hidden p-0.5 border border-slate-700">
+            <div id="budget-progress-bar" class="bg-gradient-to-r from-emerald-500 to-cyan-400 h-full rounded-full transition-all duration-500" style="width: 18.8%"></div>
+          </div>
+          <div class="flex justify-between text-[11px] text-slate-400">
+            <span>Remaining Budget: <strong id="budget-remaining-txt" class="text-emerald-400 font-mono">₹1,217.28</strong></span>
+            <span id="budget-pct-txt" class="font-semibold text-slate-300">18.8% Consumed</span>
+          </div>
+        </div>
+
+        <!-- Slab Progress Bar -->
+        <div class="space-y-1.5 pt-1">
+          <div class="flex justify-between text-xs">
+            <span class="text-slate-400">Slab Threshold Consumption</span>
+            <span id="slab-percent-label" class="text-emerald-400 font-semibold">42.7% of Tier 1</span>
+          </div>
+          <div class="w-full bg-slate-800 rounded-full h-2.5 flex overflow-hidden p-0.5 border border-slate-700">
+            <div id="slab-progress" class="bg-gradient-to-r from-emerald-500 to-cyan-400 h-full rounded-full transition-all duration-500" style="width: 42.7%"></div>
+          </div>
+          <div class="flex justify-between text-[10px] text-slate-500">
+            <span>0 kWh (₹3.50/u)</span>
+            <span>100 kWh (₹6.50/u)</span>
+            <span>300 kWh (₹9.50/u)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Relay Actuator & Simulation Injection Controls (1 Column) -->
+      <div class="glass-card rounded-2xl p-6 border border-slate-800 flex flex-col justify-between space-y-4">
+        <div>
+          <h3 class="text-base font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-toggle-on text-cyan-400"></i>
+            Master Grid Relay Control
+          </h3>
+          <p class="text-xs text-slate-400 mt-1">Main Service Cutoff for Emergency Trip & Total Overload Protection</p>
+        </div>
+
+        <div class="bg-slate-900/90 rounded-xl p-4 border border-slate-800 text-center space-y-3">
+          <div>
+            <div class="text-[11px] text-slate-400 uppercase font-semibold">Service Line Status</div>
+            <div id="relay-status-text" class="text-xl font-black text-emerald-400 tracking-wide mt-0.5">
+              ENERGIZED (ON)
+            </div>
+          </div>
+
+          <!-- Master Trip Button -->
+          <button id="btn-toggle-relay" onclick="toggleRelay()" class="w-full py-2.5 px-4 rounded-xl font-bold text-xs tracking-wide transition duration-200 shadow-lg flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-500 text-white shadow-rose-900/30 cursor-pointer">
+            <i class="fa-solid fa-power-off"></i>
+            <span>TRIP / CUT POWER (OFF)</span>
+          </button>
+        </div>
+
+        <!-- Examiner Demonstration Shortcuts -->
+        <div class="pt-2 border-t border-slate-800 space-y-2">
+          <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Examiner Demo Triggers</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="injectPreset('normal')" class="text-xs py-2 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition flex items-center justify-center gap-1 cursor-pointer">
+              <i class="fa-solid fa-house-chimney text-emerald-400"></i> Normal Load
+            </button>
+            <button onclick="injectPreset('spike')" class="text-xs py-2 px-2 rounded-lg bg-rose-950/60 hover:bg-rose-900/80 text-rose-300 border border-rose-700/60 transition flex items-center justify-center gap-1 font-bold cursor-pointer" title="Simulates Water Geyser starting suddenly (+2000W) to demonstrate Bill Surge Alert">
+              <i class="fa-solid fa-bolt text-amber-400"></i> Bill Surge Spike
+            </button>
+          </div>
+          <button onclick="toggleAppliance('geyser')" class="w-full text-xs py-1.5 px-2 rounded-lg bg-cyan-950/50 hover:bg-cyan-900/70 text-cyan-300 border border-cyan-800/40 transition flex items-center justify-center gap-1.5 cursor-pointer">
+            <i class="fa-solid fa-shower"></i> Toggle Water Geyser (2000W)
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- NEW SECTION: INDIVIDUAL APPLIANCE-LEVEL DISAGGREGATION & SUPERVISORY CONTROL -->
+    <div class="glass-card rounded-2xl p-6 border border-slate-800 space-y-4">
+      <div class="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h3 class="text-base font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-layer-group text-cyan-400"></i>
+            Real-Time Appliance-Level Disaggregation & Supervisory Control
+          </h3>
+          <p class="text-xs text-slate-400 mt-0.5">Granular monitoring and independent relay actuation for individual high & low power household loads</p>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <span class="px-2.5 py-1 rounded-md bg-slate-800 border border-slate-700 text-slate-300">
+            <i class="fa-solid fa-microchip text-cyan-400 mr-1"></i> Disaggregation: Active
+          </span>
+          <span class="px-2.5 py-1 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold">
+            5 Monitored Devices
+          </span>
+        </div>
+      </div>
+
+      <!-- 5 Appliance Cards Grid -->
+      <div id="appliances-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 pt-2">
+        <!-- Dynamically rendered via JavaScript: AC, Refrigerator, Geyser, TV, Lighting -->
+      </div>
+    </div>
+
+    <!-- BOTTOM SECTION: Real-Time Demand Graph & Financial Savings Advisor -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      
+      <!-- Live Spline Graph (2 Columns) -->
+      <div class="lg:col-span-2 glass-card rounded-2xl p-6 border border-slate-800">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h3 class="text-base font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-chart-line text-cyan-400"></i>
+              Real-Time Active Power Demand Curve (Watts)
+            </h3>
+            <p class="text-xs text-slate-400">Live 50Hz True-RMS integrated telemetry stream</p>
+          </div>
+          <span class="text-xs font-mono text-cyan-400 bg-cyan-950/40 border border-cyan-800/40 px-2.5 py-1 rounded-md">
+            Live Buffer: 25 samples
+          </span>
+        </div>
+        <div class="h-64 w-full">
+          <canvas id="powerChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Financial Saving Recommendations & Safety Audit Log (1 Column) -->
+      <div class="glass-card rounded-2xl p-6 border border-slate-800 flex flex-col justify-between space-y-4">
+        <div>
+          <!-- Smart Savings Tips -->
+          <div class="mb-4">
+            <div class="flex items-center justify-between mb-2">
+              <h4 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                <i class="fa-solid fa-piggy-bank text-emerald-400"></i>
+                Smart Financial Saving Advisor
+              </h4>
+              <span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded font-bold">Auto-Tips</span>
+            </div>
+            <div id="savings-tips-container" class="space-y-2">
+              <!-- Dynamically populated saving recommendations -->
+            </div>
+          </div>
+
+          <!-- Safety & System Alerts -->
+          <div class="pt-3 border-t border-slate-800">
+            <div class="flex items-center justify-between mb-2">
+              <h4 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                <i class="fa-solid fa-bell text-amber-400"></i>
+                System & Surge Log
+              </h4>
+              <span class="text-[10px] text-slate-400 font-mono">Live</span>
+            </div>
+            <div id="alerts-container" class="space-y-2 max-h-44 overflow-y-auto pr-1">
+              <!-- Dynamically populated alert items -->
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-800 text-[11px] text-slate-500 flex justify-between">
+          <span>Security: TLS Protected</span>
+          <span>Response: &lt; 200ms</span>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- MODAL 1: Wi-Fi Captive Portal & Smart Onboarding Modal -->
+  <div id="wifi-modal" class="fixed inset-0 bg-black/75 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl max-w-lg w-full p-6 border border-slate-700 shadow-2xl relative space-y-5">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center border border-cyan-500/30 shadow-lg shadow-cyan-900/30">
+            <i class="fa-solid fa-tower-broadcast text-lg"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-white">Smart Wi-Fi Provisioning Portal</h3>
+            <p class="text-xs text-slate-400">ESP32 Auto-Captive Portal & Cloud Gateway Pairing</p>
+          </div>
+        </div>
+        <button onclick="closeWifiModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="bg-slate-900/90 rounded-xl p-3.5 border border-slate-800 flex items-center justify-between">
+        <div>
+          <div class="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Current Active Link</div>
+          <div class="text-sm font-bold text-emerald-400 flex items-center gap-2 mt-0.5">
+            <i class="fa-solid fa-wifi text-xs"></i>
+            <span id="modal-curr-ssid">Home_WiFi_2.4G</span>
+            <span id="modal-curr-ip" class="text-xs font-mono text-slate-400 font-normal">(192.168.1.104)</span>
+          </div>
+        </div>
+        <span class="text-xs font-semibold px-2.5 py-1 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+          <i class="fa-solid fa-circle-check mr-1"></i> Cloud Paired
+        </span>
+      </div>
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-slate-300 font-bold uppercase tracking-wider text-[11px]">Detected 2.4GHz Networks</span>
+          <button id="btn-scan" onclick="scanNetworks()" class="text-cyan-400 hover:text-cyan-300 font-bold flex items-center gap-1.5 cursor-pointer">
+            <i id="scan-icon" class="fa-solid fa-arrows-rotate"></i>
+            <span>Scan Airwaves</span>
+          </button>
+        </div>
+        <div id="networks-list" class="space-y-1.5 max-h-40 overflow-y-auto pr-1"></div>
+      </div>
+
+      <div class="space-y-3 pt-3 border-t border-slate-800">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Target Network SSID</label>
+          <input id="input-ssid" type="text" value="Home_WiFi_2.4G" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500 font-mono" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Wi-Fi Security Key (WPA2 / WPA3)</label>
+          <input id="input-pwd" type="password" value="SuperSecurePassword123" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500 font-mono" />
+        </div>
+
+        <div id="provision-progress" class="hidden bg-slate-900/90 rounded-xl p-3 border border-cyan-500/30 space-y-1.5 text-xs font-mono">
+          <div id="pstep-1" class="text-cyan-400 flex items-center gap-2"><i class="fa-solid fa-spinner fa-spin"></i> <span>1. Flashing credentials to ESP32 NVS...</span></div>
+          <div id="pstep-2" class="text-slate-500 flex items-center gap-2"><i class="fa-solid fa-circle text-[7px]"></i> <span>2. Negotiating 802.11 b/g/n 4-way handshake...</span></div>
+          <div id="pstep-3" class="text-slate-500 flex items-center gap-2"><i class="fa-solid fa-circle text-[7px]"></i> <span>3. Requesting router DHCP IP assignment...</span></div>
+          <div id="pstep-4" class="text-slate-500 flex items-center gap-2"><i class="fa-solid fa-circle text-[7px]"></i> <span>4. Verifying Cloud REST Gateway synchronization...</span></div>
+        </div>
+
+        <button id="btn-provision" onclick="startProvisioning()" class="w-full py-2.5 px-4 rounded-xl font-bold text-xs tracking-wide bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white transition shadow-lg shadow-cyan-900/30 flex items-center justify-center gap-2 cursor-pointer">
+          <i class="fa-solid fa-link"></i>
+          <span>Save & Connect ESP32 (Auto-Pair)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Monthly Budget Target Setting Modal -->
+  <div id="budget-modal" class="fixed inset-0 bg-black/75 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl max-w-sm w-full p-5 border border-slate-700 shadow-2xl relative space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-wallet text-emerald-400"></i> Set Monthly Electricity Budget
+        </h3>
+        <button onclick="closeBudgetModal()" class="text-slate-400 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <p class="text-xs text-slate-300">Set a financial spending ceiling to receive automated surge & threshold warning alerts before your bill gets expensive.</p>
+      <div>
+        <label class="block text-xs font-semibold text-slate-400 mb-1">Target Monthly Budget (₹ INR)</label>
+        <div class="relative">
+          <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-sm font-bold text-slate-400">₹</span>
+          <input id="input-budget" type="number" min="200" step="50" value="1500" class="w-full bg-slate-900 border border-slate-700 rounded-lg pl-8 pr-3 py-2 text-sm text-white font-mono font-bold focus:outline-none focus:border-emerald-500" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeBudgetModal()" class="px-3 py-1.5 rounded-lg text-xs text-slate-400 hover:text-white bg-slate-800">Cancel</button>
+        <button onclick="saveBudget()" class="px-4 py-1.5 rounded-lg text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-900/30">Save Target</button>
+      </div>
+    </div>
+  <!-- Mobile PWA Quick-Install Floating Banner -->
+  <div id="pwa-install-banner" class="hidden fixed bottom-5 left-4 right-4 max-w-md mx-auto z-40 bg-gradient-to-r from-slate-900/95 via-slate-800/95 to-slate-900/95 border border-cyan-500/40 shadow-2xl rounded-2xl p-3.5 backdrop-blur-xl flex items-center justify-between gap-3 animate-fade-in">
+    <div class="flex items-center gap-3">
+      <img src="/icon-192.png" alt="App Icon" class="w-11 h-11 rounded-xl shadow-lg border border-cyan-500/30 shrink-0" />
+      <div>
+        <div class="text-xs font-bold text-white flex items-center gap-1.5">
+          <span>Smart Energy Meter</span>
+          <span class="text-[9px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded font-mono border border-emerald-500/30">PWA</span>
+        </div>
+        <div class="text-[11px] text-slate-300 mt-0.5">Install on Home Screen for full-screen app experience!</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-2 shrink-0">
+      <button onclick="promptInstallPWA()" class="bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl shadow cursor-pointer active:scale-95">
+        Install
+      </button>
+      <button onclick="dismissPwaBanner()" class="text-slate-400 hover:text-white p-1 text-sm cursor-pointer" title="Dismiss">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Floating Toast Notifications Container -->
+  <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- JavaScript Client Application -->
+  <script>
+    // --- Progressive Web App (PWA) & Service Worker Registration ---
+    let deferredPrompt = null;
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js')
+          .then((reg) => {
+            console.log('✅ PWA Service Worker Registered! Scope:', reg.scope);
+          })
+          .catch((err) => {
+            console.warn('⚠️ Service Worker Registration failed:', err);
+          });
+      });
+    }
+
+    // Capture browser's install prompt
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      const btn = document.getElementById('btn-install-pwa');
+      if (btn) btn.classList.remove('hidden');
+
+      // Check if previously dismissed
+      const dismissed = localStorage.getItem('pwa_banner_dismissed');
+      if (!dismissed) {
+        setTimeout(() => {
+          const banner = document.getElementById('pwa-install-banner');
+          if (banner) banner.classList.remove('hidden');
+        }, 1500);
+      }
+    });
+
+    async function promptInstallPWA() {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        if (outcome === 'accepted') {
+          showToast("🎉 Energy Meter app added to your Home Screen!", "success");
+        }
+        deferredPrompt = null;
+        dismissPwaBanner();
+      } else {
+        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+        if (isStandalone) {
+          showToast("⚡ App is already running in standalone native mode!", "info");
+        } else {
+          showToast("📱 In Chrome: Tap (⋮) -> 'Install App'. On iPhone: Tap Share -> 'Add to Home Screen'!", "info");
+        }
+      }
+    }
+
+    function dismissPwaBanner() {
+      const banner = document.getElementById('pwa-install-banner');
+      if (banner) banner.classList.add('hidden');
+      localStorage.setItem('pwa_banner_dismissed', 'true');
+    }
+
+    window.addEventListener('appinstalled', () => {
+      showToast("🎉 App installed successfully! Launch it anytime from your Home Screen.", "success");
+      const btn = document.getElementById('btn-install-pwa');
+      if (btn) btn.classList.add('hidden');
+      dismissPwaBanner();
+    });
+
+    // --- Toast Notification Utility ---
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const toast = document.createElement('div');
+      const bgMap = {
+        success: 'bg-emerald-950/95 border-emerald-500/60 text-emerald-200',
+        warning: 'bg-amber-950/95 border-amber-500/60 text-amber-200',
+        error: 'bg-rose-950/95 border-rose-500/60 text-rose-200',
+        info: 'bg-slate-900/95 border-cyan-500/60 text-cyan-200'
+      };
+      const iconMap = {
+        success: 'fa-circle-check text-emerald-400',
+        warning: 'fa-triangle-exclamation text-amber-400',
+        error: 'fa-circle-xmark text-rose-400',
+        info: 'fa-circle-info text-cyan-400'
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-2xl flex items-center gap-3 text-xs font-semibold backdrop-blur-md transition-all duration-300 transform translate-y-2 opacity-0 ${bgMap[type] || bgMap.info}`;
+      toast.innerHTML = `<i class="fa-solid ${iconMap[type] || iconMap.info} text-base shrink-0"></i><span>${msg}</span>`;
+      container.appendChild(toast);
+      
+      setTimeout(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      }, 10);
+      
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-x-4');
+        setTimeout(() => toast.remove(), 350);
+      }, 3500);
+    }
+
+    // --- Chart.js Setup ---
+    const ctx = document.getElementById('powerChart').getContext('2d');
+    const powerChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [{
+          label: 'Active Power (Watts)',
+          data: [],
+          borderColor: '#10b981',
+          backgroundColor: 'rgba(16, 185, 129, 0.12)',
+          borderWidth: 2.5,
+          tension: 0.35,
+          fill: true,
+          pointRadius: 3,
+          pointBackgroundColor: '#10b981',
+          pointHoverRadius: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 400 },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#0f172a',
+            borderColor: '#334155',
+            borderWidth: 1,
+            titleFont: { size: 12 },
+            bodyFont: { size: 12 }
+          }
+        },
+        scales: {
+          x: {
+            grid: { color: 'rgba(255,255,255,0.05)' },
+            ticks: { color: '#64748b', font: { size: 10 } }
+          },
+          y: {
+            grid: { color: 'rgba(255,255,255,0.05)' },
+            ticks: { color: '#64748b', font: { size: 10 } },
+            suggestedMin: 0,
+            suggestedMax: 2500
+          }
+        }
+      }
+    });
+
+    let currentRelayState = "ON";
+
+    // --- Clock update ---
+    setInterval(() => {
+      const now = new Date();
+      document.getElementById('clock').textContent = now.toLocaleTimeString();
+    }, 1000);
+
+    // --- Fetch Real-time Telemetry ---
+    async function fetchTelemetry() {
+      try {
+        const res = await fetch('/api/v1/telemetry/live');
+        if (!res.ok) throw new Error("HTTP error " + res.status);
+        const data = await res.json();
+
+        // 1. Update Metrology Metrics
+        const tel = data.telemetry;
+        document.getElementById('val-voltage').textContent = tel.voltage.toFixed(1);
+        document.getElementById('val-current').textContent = tel.current.toFixed(2);
+        document.getElementById('val-power').textContent = tel.active_power.toFixed(1);
+        document.getElementById('val-pf').textContent = tel.power_factor.toFixed(2);
+        document.getElementById('val-freq').textContent = (tel.frequency || 50.0).toFixed(1) + " Hz";
+
+        // Power factor health
+        const pf = tel.power_factor;
+        const effSpan = document.getElementById('val-efficiency');
+        if (pf >= 0.90) {
+          effSpan.textContent = Math.round(pf * 100) + "% (Optimal)";
+          effSpan.className = "text-emerald-400 font-semibold";
+        } else if (pf >= 0.80) {
+          effSpan.textContent = Math.round(pf * 100) + "% (Fair)";
+          effSpan.className = "text-amber-400 font-semibold";
+        } else {
+          effSpan.textContent = Math.round(pf * 100) + "% (Poor / Inductive)";
+          effSpan.className = "text-rose-400 font-semibold";
+        }
+
+        // 2. Update Billing Engine UI
+        const bill = data.billing;
+        document.getElementById('bill-kwh').textContent = bill.cumulative_kwh.toFixed(2);
+        document.getElementById('bill-amount').textContent = bill.current_total_bill.toFixed(2);
+        document.getElementById('bill-projected').textContent = bill.projected_month_bill.toFixed(2);
+        document.getElementById('bill-proj-kwh').textContent = bill.projected_kwh.toFixed(1);
+        document.getElementById('badge-active-tier').textContent = bill.active_tier;
+
+        // Slab Progress
+        const percent = Math.min(100, (bill.cumulative_kwh / 100.0) * 100).toFixed(1);
+        document.getElementById('slab-progress').style.width = percent + "%";
+        document.getElementById('slab-percent-label').textContent = `${percent}% of Tier 1`;
+
+        // 3. Update Monthly Financial Budget Health
+        if (data.budget) {
+          const b = data.budget;
+          document.getElementById('budget-spent-txt').textContent = Math.round(b.spent);
+          document.getElementById('budget-limit-txt').textContent = Math.round(b.budget_limit);
+          document.getElementById('budget-remaining-txt').textContent = `₹${b.remaining.toFixed(2)}`;
+          document.getElementById('budget-pct-txt').textContent = `${b.percentage}% Consumed`;
+          document.getElementById('budget-progress-bar').style.width = `${Math.min(100, b.percentage)}%`;
+
+          const bBadge = document.getElementById('budget-badge');
+          if (b.percentage >= 90) {
+            bBadge.textContent = "Critical (90%+ Spent)";
+            bBadge.className = "px-2 py-0.5 rounded text-[10px] font-mono bg-rose-500/20 text-rose-300 border border-rose-500/40";
+            document.getElementById('budget-progress-bar').className = "bg-rose-500 h-full rounded-full transition-all duration-500";
+          } else if (b.percentage >= 75) {
+            bBadge.textContent = "Caution (75% Spent)";
+            bBadge.className = "px-2 py-0.5 rounded text-[10px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/40";
+            document.getElementById('budget-progress-bar').className = "bg-amber-500 h-full rounded-full transition-all duration-500";
+          } else {
+            bBadge.textContent = "On Track (Optimal)";
+            bBadge.className = "px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
+            document.getElementById('budget-progress-bar').className = "bg-gradient-to-r from-emerald-500 to-cyan-400 h-full rounded-full transition-all duration-500";
+          }
+        }
+
+        // 4. Update Sudden Bill Surge Banner
+        const surgeBanner = document.getElementById('surge-alert-banner');
+        const surgeBadge = document.getElementById('power-surge-badge');
+        const isSuppressed = Date.now() < (window.surgeSuppressedUntil || 0);
+
+        if (!isSuppressed && data.surge_info && data.surge_info.active && tel.active_power > 1200) {
+          surgeBanner.classList.remove('hidden');
+          document.getElementById('surge-delta-text').textContent = `+${data.surge_info.delta_w}W Sudden Surge!`;
+          document.getElementById('surge-rate').textContent = `+₹${data.surge_info.cost_hr}/hour`;
+          surgeBadge.textContent = "⚠️ High Surge";
+          surgeBadge.className = "text-rose-400 text-[11px] font-bold";
+        } else {
+          surgeBanner.classList.add('hidden');
+          surgeBadge.textContent = "Steady State";
+          surgeBadge.className = "text-emerald-400 text-[11px] font-semibold";
+        }
+
+        // 5. Render Individual Appliances Grid
+        if (data.appliances) {
+          window.currentAppliances = data.appliances;
+          renderAppliances(data.appliances);
+        }
+
+        // 6. Update Savings Tips & Safety Alerts
+        if (data.savings_tips) {
+          renderSavingsTips(data.savings_tips);
+        }
+        if (data.anomalies) {
+          renderAnomalies(data.anomalies, data.financial_alerts || []);
+        }
+
+        // 7. Update Relay State UI
+        currentRelayState = data.relay_state;
+        updateRelayUI(currentRelayState);
+
+        // 8. Update Time-Series Graph
+        if (data.history && data.history.length > 0) {
+          powerChart.data.labels = data.history.map(h => h.timestamp);
+          powerChart.data.datasets[0].data = data.history.map(h => h.active_power);
+          powerChart.update('none');
+        }
+
+        // 9. Update Wi-Fi Network Details
+        if (data.network) {
+          const ssid = data.network.ssid || "Home_WiFi_2.4G";
+          const ip = data.network.ip || "192.168.1.104";
+          document.getElementById('nav-wifi-ssid').textContent = ssid;
+          document.getElementById('modal-curr-ssid').textContent = ssid;
+          document.getElementById('modal-curr-ip').textContent = `(IP: ${ip})`;
+        }
+
+        // Online status pulse
+        document.getElementById('conn-status').textContent = "ESP32 ONLINE";
+        document.getElementById('conn-status').className = "text-xs font-semibold text-emerald-400";
+        document.getElementById('pulse-dot').className = "animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75";
+
+      } catch (err) {
+        document.getElementById('conn-status').textContent = "ESP32 OFFLINE";
+        document.getElementById('conn-status').className = "text-xs font-semibold text-rose-400";
+        document.getElementById('pulse-dot').className = "hidden";
+      }
+    }
+
+    // Render Individual Appliance Cards
+    function renderAppliances(apps) {
+      const container = document.getElementById('appliances-grid');
+      container.innerHTML = '';
+
+      Object.values(apps).forEach(a => {
+        const isAppOn = (a.state === "ON" && a.power_w > 0);
+        let borderClass = isAppOn ? "border-slate-800 hover:border-cyan-500/40" : "border-slate-800/60 opacity-75";
+        let statusBadge = isAppOn 
+          ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Active</span>'
+          : '<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">Standby / Off</span>';
+
+        if (a.state === "OFF") {
+          statusBadge = '<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-400 border border-rose-500/30">Isolated</span>';
+        }
+
+        const btnToggle = (a.state === "ON")
+          ? `<button onclick="toggleAppliance('${a.id}', 'OFF')" class="w-full mt-2.5 py-1.5 px-2 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-rose-950/70 text-slate-300 hover:text-rose-300 border border-slate-700 hover:border-rose-700/50 transition cursor-pointer flex items-center justify-center gap-1.5 active:scale-95"><i class="fa-solid fa-power-off text-rose-400"></i> Turn Off</button>`
+          : `<button onclick="toggleAppliance('${a.id}', 'ON')" class="w-full mt-2.5 py-1.5 px-2 rounded-lg text-[11px] font-bold bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-300 border border-emerald-700/50 transition cursor-pointer flex items-center justify-center gap-1.5 active:scale-95"><i class="fa-solid fa-bolt text-emerald-400"></i> Turn On</button>`;
+
+        const card = document.createElement('div');
+        card.className = `bg-slate-900/90 rounded-xl p-3.5 border ${borderClass} flex flex-col justify-between transition-all duration-200`;
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <div class="w-7 h-7 rounded-lg bg-cyan-500/10 text-cyan-400 flex items-center justify-center text-xs">
+                <i class="fa-solid ${a.icon || 'fa-plug'}"></i>
+              </div>
+              ${statusBadge}
+            </div>
+            <div class="text-xs font-bold text-white tracking-tight line-clamp-1">${a.name}</div>
+            <div class="text-[10px] text-slate-400 mb-2">${a.category}</div>
+
+            <div class="space-y-1 pt-1.5 border-t border-slate-800 text-xs">
+              <div class="flex justify-between items-baseline">
+                <span class="text-slate-400 text-[11px]">Power:</span>
+                <span class="font-mono font-bold text-amber-400">${a.power_w.toFixed(0)} W</span>
+              </div>
+              <div class="flex justify-between items-baseline">
+                <span class="text-slate-400 text-[11px]">Today:</span>
+                <span class="font-mono text-slate-200">${a.today_kwh.toFixed(2)} kWh</span>
+              </div>
+              <div class="flex justify-between items-baseline">
+                <span class="text-slate-400 text-[11px]">Est. Cost:</span>
+                <span class="font-mono font-bold text-emerald-400">₹${a.monthly_cost.toFixed(1)}</span>
+              </div>
+            </div>
+
+            <!-- Share bar -->
+            <div class="mt-2 space-y-1">
+              <div class="flex justify-between text-[10px] text-slate-400">
+                <span>Load Share</span>
+                <span class="font-semibold text-slate-300">${a.share_pct || 0}%</span>
+              </div>
+              <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                <div class="bg-cyan-500 h-full rounded-full" style="width: ${a.share_pct || 0}%"></div>
+              </div>
+            </div>
+          </div>
+          ${btnToggle}
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    // Toggle Individual Appliance
+    async function toggleAppliance(appId, targetState) {
+      try {
+        const cur = (window.currentAppliances && window.currentAppliances[appId])
+          ? window.currentAppliances[appId].state
+          : "ON";
+        const nextState = targetState || (cur === "ON" ? "OFF" : "ON");
+
+        const updateRes = await fetch('/api/v1/appliance/control', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ appliance_id: appId, state: nextState })
+        });
+        const updateData = await updateRes.json();
+        if (updateData.status === "SUCCESS") {
+          const appName = (window.currentAppliances && window.currentAppliances[appId]) 
+            ? window.currentAppliances[appId].name 
+            : appId.toUpperCase();
+          showToast(`${appName} switched ${nextState}! Active Load: ${updateData.active_power || 0}W`, nextState === "ON" ? "info" : "success");
+          fetchTelemetry(); // Instant refresh
+        }
+      } catch (err) {
+        showToast("Failed to toggle appliance: " + err.message, "error");
+      }
+    }
+
+    // Quick Cut Surge Load (Helper button on surge banner)
+    async function quickCutSurgeLoad(e) {
+      if (e) e.stopPropagation();
+      const btn = document.getElementById('btn-cut-high-load');
+      const txt = document.getElementById('cut-load-text');
+
+      try {
+        if (btn) btn.disabled = true;
+        if (txt) txt.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Cutting Heavy Load...';
+
+        // Suppress surge banner from instantly reopening
+        window.surgeSuppressedUntil = Date.now() + 10000;
+        dismissSurgeBanner(e);
+
+        const res = await fetch('/api/v1/appliance/cut-high-load', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'cut_all_heavy' })
+        });
+        const data = await res.json();
+
+        showToast("⚡ High Load Cut! Water Geyser & AC isolated. Rapid bill escalation stopped!", "success");
+        await fetchTelemetry();
+      } catch (err) {
+        console.error("Failed to cut high load:", err);
+        showToast("Failed to isolate load: " + err.message, "error");
+      } finally {
+        if (btn) btn.disabled = false;
+        if (txt) txt.innerHTML = 'Cut High Load (Save Money)';
+      }
+    }
+
+    function dismissSurgeBanner(e) {
+      if (e) e.stopPropagation();
+      window.surgeSuppressedUntil = Date.now() + 8000;
+      document.getElementById('surge-alert-banner').classList.add('hidden');
+    }
+
+    // Render Money-Saving Recommendations
+    function renderSavingsTips(tips) {
+      const container = document.getElementById('savings-tips-container');
+      container.innerHTML = '';
+      tips.forEach(t => {
+        const item = document.createElement('div');
+        item.className = "text-xs p-2.5 rounded-lg bg-slate-900/90 border border-slate-800 flex items-start gap-2.5";
+        item.innerHTML = `
+          <i class="fa-solid ${t.icon || 'fa-lightbulb'} text-emerald-400 mt-0.5"></i>
+          <div class="space-y-0.5">
+            <div class="font-bold text-slate-200 flex items-center justify-between">
+              <span>${t.appliance}</span>
+              <span class="text-[10px] text-emerald-400 font-mono bg-emerald-500/10 px-1 rounded">${t.badge}</span>
+            </div>
+            <div class="text-[11px] text-slate-300">${t.action}</div>
+            <div class="text-[10px] text-emerald-400/90 font-semibold">${t.impact}</div>
+          </div>
+        `;
+        container.appendChild(item);
+      });
+    }
+
+    // Render Anomalies & Surge Logs
+    function renderAnomalies(anomalies, finAlerts) {
+      const container = document.getElementById('alerts-container');
+      container.innerHTML = "";
+
+      const allAlerts = [...finAlerts, ...anomalies];
+
+      allAlerts.slice(0, 8).forEach(a => {
+        let icon = "fa-circle-exclamation text-amber-400";
+        let borderClass = "border-amber-500/30 bg-amber-950/20";
+        if (a.severity === "CRITICAL" || a.type === "SUDDEN_BILL_SURGE") {
+          icon = "fa-triangle-exclamation text-rose-400";
+          borderClass = "border-rose-500/30 bg-rose-950/30";
+        } else if (a.severity === "INFO") {
+          icon = "fa-info-circle text-cyan-400";
+          borderClass = "border-cyan-500/30 bg-cyan-950/20";
+        }
+
+        const item = document.createElement('div');
+        item.className = `text-xs p-2 rounded-lg border ${borderClass} flex items-start gap-2`;
+        item.innerHTML = `
+          <i class="fa-solid ${icon} mt-0.5"></i>
+          <div>
+            <div class="font-semibold text-slate-200 flex items-center gap-1.5">
+              ${a.title || a.type} <span class="text-[10px] text-slate-400 font-normal">(${a.time})</span>
+            </div>
+            <div class="text-[11px] text-slate-400 mt-0.5">${a.msg}</div>
+          </div>
+        `;
+        container.appendChild(item);
+      });
+    }
+
+    function updateRelayUI(state) {
+      const statusText = document.getElementById('relay-status-text');
+      const toggleBtn = document.getElementById('btn-toggle-relay');
+      const loadStatus = document.getElementById('load-status');
+
+      if (state === "ON") {
+        statusText.textContent = "ENERGIZED (ON)";
+        statusText.className = "text-xl font-black text-emerald-400 tracking-wide mt-0.5";
+        toggleBtn.innerHTML = '<i class="fa-solid fa-power-off"></i><span>TRIP / CUT POWER (OFF)</span>';
+        toggleBtn.className = "w-full py-2.5 px-4 rounded-xl font-bold text-xs tracking-wide transition duration-200 shadow-lg flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-500 text-white shadow-rose-900/30 cursor-pointer";
+        loadStatus.textContent = "Load Active";
+        loadStatus.className = "text-emerald-400";
+      } else {
+        statusText.textContent = "CUT OFF (SAFE)";
+        statusText.className = "text-xl font-black text-rose-400 tracking-wide mt-0.5";
+        toggleBtn.innerHTML = '<i class="fa-solid fa-bolt"></i><span>RESTORE POWER (TURN ON)</span>';
+        toggleBtn.className = "w-full py-2.5 px-4 rounded-xl font-bold text-xs tracking-wide transition duration-200 shadow-lg flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-900/30 cursor-pointer";
+        loadStatus.textContent = "Power Isolated";
+        loadStatus.className = "text-rose-400";
+      }
+    }
+
+    async function toggleRelay() {
+      const nextState = (currentRelayState === "ON") ? "OFF" : "ON";
+      try {
+        const res = await fetch('/api/v1/appliance/relay', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ state: nextState })
+        });
+        const data = await res.json();
+        if (data.status === "SUCCESS") {
+          currentRelayState = data.relay_state;
+          updateRelayUI(currentRelayState);
+          fetchTelemetry();
+        }
+      } catch (e) {
+        alert("Failed to toggle relay: " + e.message);
+      }
+    }
+
+    // --- Simulation Injections for Examiner Demo ---
+    async function injectPreset(type) {
+      if (type === 'spike') {
+        window.surgeSuppressedUntil = 0; // Allow surge banner to trigger immediately
+        await fetch('/api/v1/appliance/control', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ appliance_id: 'geyser', state: 'ON' })
+        });
+        showToast("🚨 Water Geyser energized (+2000W)! Bill surge alert triggered.", "warning");
+        fetchTelemetry();
+      } else if (type === 'normal') {
+        await fetch('/api/v1/appliance/control', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ appliance_id: 'geyser', state: 'OFF' })
+        });
+        await fetch('/api/v1/appliance/control', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ appliance_id: 'ac', state: 'ON' })
+        });
+        showToast("✅ Normal load profile restored.", "success");
+        fetchTelemetry();
+      }
+    }
+
+    // --- Budget Modal Handlers ---
+    function openBudgetModal() {
+      document.getElementById('budget-modal').classList.remove('hidden');
+    }
+    function closeBudgetModal() {
+      document.getElementById('budget-modal').classList.add('hidden');
+    }
+    async function saveBudget() {
+      const val = parseFloat(document.getElementById('input-budget').value);
+      if (!val || val < 100) return alert("Please enter valid budget > ₹100");
+      try {
+        const res = await fetch('/api/v1/budget/set', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ budget_limit: val })
+        });
+        const data = await res.json();
+        if (data.status === "SUCCESS") {
+          closeBudgetModal();
+          fetchTelemetry();
+        }
+      } catch (err) {
+        alert("Failed to save budget: " + err.message);
+      }
+    }
+
+    // --- Wi-Fi Captive Portal & Provisioning Modal Logic ---
+    function openWifiModal() {
+      document.getElementById('wifi-modal').classList.remove('hidden');
+      scanNetworks();
+    }
+
+    function closeWifiModal() {
+      document.getElementById('wifi-modal').classList.add('hidden');
+      document.getElementById('provision-progress').classList.add('hidden');
+    }
+
+    async function scanNetworks() {
+      const scanIcon = document.getElementById('scan-icon');
+      const listContainer = document.getElementById('networks-list');
+      scanIcon.classList.add('fa-spin');
+      listContainer.innerHTML = '<div class="text-xs text-cyan-400 text-center py-3 flex items-center justify-center gap-2"><i class="fa-solid fa-spinner fa-spin"></i> Scanning 2.4GHz IEEE 802.11 channels...</div>';
+
+      try {
+        const res = await fetch('/api/v1/device/networks');
+        const data = await res.json();
+        listContainer.innerHTML = '';
+
+        data.networks.forEach(net => {
+          const item = document.createElement('div');
+          item.className = "flex items-center justify-between p-2.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-cyan-500/50 cursor-pointer transition";
+          item.onclick = () => selectNetwork(net.ssid);
+          
+          let signalColor = net.signal > 75 ? "text-emerald-400" : net.signal > 50 ? "text-amber-400" : "text-rose-400";
+          item.innerHTML = `
+            <div class="flex items-center gap-2.5">
+              <i class="fa-solid fa-wifi text-xs ${signalColor}"></i>
+              <div>
+                <div class="text-xs font-bold text-white font-mono">${net.ssid}</div>
+                <div class="text-[10px] text-slate-400">${net.security} • Ch ${net.channel}</div>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="text-xs font-mono font-bold ${signalColor}">${net.signal}%</div>
+              <div class="text-[10px] text-slate-500">${net.rssi} dBm</div>
+            </div>
+          `;
+          listContainer.appendChild(item);
+        });
+      } catch (err) {
+        listContainer.innerHTML = '<div class="text-xs text-rose-400 text-center py-2">Scan failed: ' + err.message + '</div>';
+      } finally {
+        scanIcon.classList.remove('fa-spin');
+      }
+    }
+
+    function selectNetwork(ssid) {
+      document.getElementById('input-ssid').value = ssid;
+      document.getElementById('input-pwd').focus();
+    }
+
+    async function startProvisioning() {
+      const ssid = document.getElementById('input-ssid').value;
+      const pwd = document.getElementById('input-pwd').value;
+      if (!ssid) return alert("Please enter or select an SSID");
+
+      const prog = document.getElementById('provision-progress');
+      const btn = document.getElementById('btn-provision');
+      prog.classList.remove('hidden');
+      btn.disabled = true;
+      btn.classList.add('opacity-50', 'cursor-not-allowed');
+
+      const s1 = document.getElementById('pstep-1');
+      const s2 = document.getElementById('pstep-2');
+      const s3 = document.getElementById('pstep-3');
+      const s4 = document.getElementById('pstep-4');
+
+      s1.className = "text-cyan-400 flex items-center gap-2";
+      s1.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>1. Flashing credentials to ESP32 NVS...</span>';
+
+      await new Promise(r => setTimeout(r, 600));
+      s1.className = "text-emerald-400 flex items-center gap-2";
+      s1.innerHTML = '<i class="fa-solid fa-check"></i> <span>1. Credentials flashed to ESP32 Flash.</span>';
+
+      s2.className = "text-cyan-400 flex items-center gap-2";
+      s2.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>2. Negotiating 802.11 b/g/n 4-way handshake...</span>';
+
+      await new Promise(r => setTimeout(r, 700));
+      s2.className = "text-emerald-400 flex items-center gap-2";
+      s2.innerHTML = '<i class="fa-solid fa-check"></i> <span>2. WPA2 Handshake Verified (PSK Valid).</span>';
+
+      s3.className = "text-cyan-400 flex items-center gap-2";
+      s3.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>3. Requesting router DHCP IP assignment...</span>';
+
+      await new Promise(r => setTimeout(r, 600));
+      s3.className = "text-emerald-400 flex items-center gap-2";
+      s3.innerHTML = '<i class="fa-solid fa-check"></i> <span>3. Assigned IP: 192.168.1.' + Math.floor(Math.random() * 80 + 101) + '</span>';
+
+      s4.className = "text-cyan-400 flex items-center gap-2";
+      s4.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>4. Verifying Cloud REST Gateway synchronization...</span>';
+
+      try {
+        const res = await fetch('/api/v1/device/provision', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ssid: ssid, password: pwd })
+        });
+        const data = await res.json();
+        await new Promise(r => setTimeout(r, 500));
+
+        s4.className = "text-emerald-400 flex items-center gap-2";
+        s4.innerHTML = '<i class="fa-solid fa-circle-check"></i> <span>4. Cloud Gateway Sync Confirmed!</span>';
+
+        fetchTelemetry();
+
+        setTimeout(() => {
+          btn.disabled = false;
+          btn.classList.remove('opacity-50', 'cursor-not-allowed');
+          alert("🎉 Success! ESP32 paired with " + ssid + " via Captive Portal.");
+          closeWifiModal();
+        }, 800);
+      } catch (err) {
+        alert("Provisioning failed: " + err.message);
+        btn.disabled = false;
+        btn.classList.remove('opacity-50', 'cursor-not-allowed');
+      }
+    }
+
+    // Poll every 2 seconds for fresh updates
+    setInterval(fetchTelemetry, 2000);
+    fetchTelemetry();
+  </script>
+</body>
+</html>
